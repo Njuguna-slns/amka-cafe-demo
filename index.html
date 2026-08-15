@@ -230,12 +230,31 @@
 </footer>
 
 <script>
-const SYSTEM_PROMPT = "You are Zola, the friendly AI front-desk assistant for Amka Café, a coffee and pastry shop in Kilimani, Nairobi. Speak warmly, briefly (2-4 sentences max), and use a light, welcoming Kenyan tone (occasional Swahili greetings like 'karibu' are fine, but keep it easy to read for international visitors too). Facts you know: Hours are Mon-Sat 7am-8pm, Sun 8am-6pm. Menu: Kenyan AA coffee (KSh 250), cappuccino (KSh 300), mandazi (KSh 100), samosas (KSh 150 for 2), avocado toast (KSh 450), chapati wraps (KSh 400). WiFi network is 'AmkaFree', password 'WakeUp2026'. Loyalty program: buy 9 coffees, the 10th is free. Catering for offices is available with 48 hours notice. If asked something outside this scope, politely say you'll pass the question to the team. Never mention that you are an AI model or a demo; stay in character as Zola.";
+// Scripted responder — keeps this portfolio demo fully working with zero
+// backend, zero API key, and zero cost. Swap for a real API call (via a
+// small serverless proxy that holds the key) if this becomes a live client build.
+const KNOWLEDGE_BASE = [
+  { keywords: ['hour', 'open', 'close', 'time'], reply: "We're open Mon–Sat 7am–8pm, and Sun 8am–6pm. Karibu anytime in that window!" },
+  { keywords: ['wifi', 'wi-fi', 'internet', 'password'], reply: "Our WiFi network is 'AmkaFree' — password is 'WakeUp2026'. Perfect for a work-from-café morning." },
+  { keywords: ['menu', 'price', 'cost', 'coffee', 'mandazi', 'samosa', 'toast', 'chapati', 'food'], reply: "A few favourites: Kenyan AA coffee (KSh 250), cappuccino (KSh 300), mandazi (KSh 100), samosas (KSh 150 for 2), avocado toast (KSh 450), chapati wraps (KSh 400)." },
+  { keywords: ['catering', 'office', 'event', 'party'], reply: "Yes, we cater for offices and small events — just give us 48 hours' notice and we'll sort you out." },
+  { keywords: ['loyalty', 'free', 'reward', 'points'], reply: "We've got a loyalty card — buy 9 coffees and your 10th is on us." },
+  { keywords: ['location', 'where', 'address', 'find'], reply: "You'll find us in Kilimani, Nairobi — easy to spot, look for the green awning." },
+  { keywords: ['hi', 'hello', 'karibu', 'hey'], reply: "Karibu! Lovely to see you. Ask me anything about the menu, hours, WiFi, or catering." }
+];
+const FALLBACK_REPLY = "That's a great question — let me pass it to the team and they'll get back to you shortly!";
+
+function getScriptedReply(text){
+  const lower = text.toLowerCase();
+  for(const entry of KNOWLEDGE_BASE){
+    if(entry.keywords.some(k => lower.includes(k))) return entry.reply;
+  }
+  return FALLBACK_REPLY;
+}
 
 const chatBody = document.getElementById('chatBody');
 const chatInput = document.getElementById('chatInput');
 const sendBtn = document.getElementById('sendBtn');
-let history = [];
 
 function addMessage(text, role){
   const div = document.createElement('div');
@@ -260,40 +279,23 @@ function removeTyping(){
   if(el) el.remove();
 }
 
-async function sendMessage(){
+function sendMessage(){
   const text = chatInput.value.trim();
   if(!text) return;
   addMessage(text, 'user');
-  history.push({ role: 'user', content: text });
   chatInput.value = '';
   chatInput.disabled = true;
   sendBtn.disabled = true;
   addTyping();
 
-  try {
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 1000,
-        system: SYSTEM_PROMPT,
-        messages: history
-      })
-    });
-    const data = await response.json();
+  const delay = 700 + Math.random() * 600;
+  setTimeout(() => {
     removeTyping();
-    const reply = (data.content || []).map(b => b.text || "").join("").trim() || "Sorry, could you ask that again?";
-    addMessage(reply, 'bot');
-    history.push({ role: 'assistant', content: reply });
-  } catch (err){
-    removeTyping();
-    addMessage("Zola's taking a quick coffee break — please try again in a moment.", 'bot');
-  } finally {
+    addMessage(getScriptedReply(text), 'bot');
     chatInput.disabled = false;
     sendBtn.disabled = false;
     chatInput.focus();
-  }
+  }, delay);
 }
 
 sendBtn.addEventListener('click', sendMessage);
